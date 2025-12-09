@@ -1,0 +1,17 @@
+version: '3.8'
+services:
+  spark:
+    build: .
+    container_name: spark-hive-iceberg
+    ports:
+      - "4040:4040" # Spark UI
+      - "7077:7077" # Spark master
+      - "8998:8998" # Livy REST API
+    volumes:
+      - .:/workspace
+    environment:
+      - SPARK_LOCAL_IP=127.0.0.1
+      - SPARK_MASTER_HOST=127.0.0.1
+      - HIVE_HOME=/opt/hive
+      - JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+    tty: true

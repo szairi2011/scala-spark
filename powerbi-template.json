@@ -1,0 +1,243 @@
+{
+  "name": "Banking Analytics Dashboard",
+  "description": "Analyse des transactions bancaires avec Spark et Iceberg",
+  "version": "1.0.0",
+  "dataSource": {
+    "type": "Parquet",
+    "path": "C:/tmp/banking_data/parquet/transactions",
+    "alternative": {
+      "type": "Spark SQL",
+      "server": "localhost",
+      "port": 10000,
+      "database": "banking"
+    }
+  },
+  "dashboards": [
+    {
+      "name": "Vue d'ensemble",
+      "description": "KPIs et métriques principales",
+      "visuals": [
+        {
+          "type": "Card",
+          "title": "Total Transactions",
+          "measure": "COUNT(transaction_id)",
+          "format": "#,##0"
+        },
+        {
+          "type": "Card",
+          "title": "Volume Total",
+          "measure": "SUM(amount)",
+          "format": "$#,##0"
+        },
+        {
+          "type": "Card",
+          "title": "Montant Moyen",
+          "measure": "AVERAGE(amount)",
+          "format": "$#,##0.00"
+        },
+        {
+          "type": "Card",
+          "title": "Comptes Actifs",
+          "measure": "DISTINCTCOUNT(account_id)",
+          "format": "#,##0"
+        },
+        {
+          "type": "BarChart",
+          "title": "Transactions par Canal",
+          "axis": "channel",
+          "values": ["COUNT(transaction_id)"],
+          "sort": "Descending"
+        },
+        {
+          "type": "LineChart",
+          "title": "Tendance Quotidienne",
+          "axis": "transaction_date",
+          "values": ["SUM(amount)"],
+          "legend": "channel"
+        },
+        {
+          "type": "PieChart",
+          "title": "Répartition par Type",
+          "legend": "transaction_type",
+          "values": ["COUNT(transaction_id)"]
+        },
+        {
+          "type": "Matrix",
+          "title": "Matrice Canal x Type",
+          "rows": ["channel"],
+          "columns": ["transaction_type"],
+          "values": ["SUM(amount)"]
+        }
+      ]
+    },
+    {
+      "name": "Analyse Temporelle",
+      "description": "Évolution dans le temps",
+      "visuals": [
+        {
+          "type": "AreaChart",
+          "title": "Volume par Canal (empilé)",
+          "axis": "transaction_date",
+          "values": ["SUM(amount)"],
+          "legend": "channel",
+          "stacked": true
+        },
+        {
+          "type": "LineChart",
+          "title": "Nombre de Transactions",
+          "axis": "transaction_date",
+          "values": ["COUNT(transaction_id)"],
+          "trendLine": true
+        },
+        {
+          "type": "Table",
+          "title": "Résumé Quotidien",
+          "columns": [
+            "transaction_date",
+            "channel",
+            "transaction_count",
+            "total_amount",
+            "avg_amount"
+          ],
+          "source": "banking.daily_summary"
+        }
+      ]
+    },
+    {
+      "name": "Détection d'Anomalies",
+      "description": "Transactions inhabituelles et alertes",
+      "visuals": [
+        {
+          "type": "Table",
+          "title": "Transactions à Haute Valeur",
+          "columns": [
+            "transaction_id",
+            "account_id",
+            "transaction_date",
+            "amount",
+            "location",
+            "channel"
+          ],
+          "source": "banking.high_value_transactions",
+          "filter": "amount > 5000",
+          "sort": "amount DESC",
+          "topN": 100
+        },
+        {
+          "type": "BarChart",
+          "title": "Top 10 Comptes par Volume",
+          "axis": "account_id",
+          "values": ["SUM(amount)"],
+          "topN": 10,
+          "sort": "Descending"
+        },
+        {
+          "type": "Map",
+          "title": "Distribution Géographique",
+          "location": "location",
+          "size": "SUM(amount)",
+          "color": "COUNT(transaction_id)"
+        },
+        {
+          "type": "Scatter",
+          "title": "Montant vs Solde Après",
+          "xAxis": "amount",
+          "yAxis": "balance_after",
+          "details": "account_id"
+        }
+      ]
+    },
+    {
+      "name": "Analyse par Canal",
+      "description": "Comparaison des canaux de distribution",
+      "visuals": [
+        {
+          "type": "FunnelChart",
+          "title": "Volume par Canal",
+          "category": "channel",
+          "values": ["SUM(amount)"]
+        },
+        {
+          "type": "ColumnChart",
+          "title": "Transactions Réussies vs Échouées",
+          "axis": "channel",
+          "values": ["COUNT(transaction_id)"],
+          "legend": "status"
+        },
+        {
+          "type": "Card",
+          "title": "Taux de Réussite",
+          "measure": "DIVIDE(COUNTROWS(FILTER(transactions, [status] = 'Completed')), COUNTROWS(transactions))",
+          "format": "0.0%"
+        }
+      ]
+    }
+  ],
+  "measures": {
+    "custom": [
+      {
+        "name": "Transaction Count",
+        "formula": "COUNT(transaction_id)"
+      },
+      {
+        "name": "Total Amount",
+        "formula": "SUM(amount)"
+      },
+      {
+        "name": "Average Amount",
+        "formula": "AVERAGE(amount)"
+      },
+      {
+        "name": "High Value Transactions",
+        "formula": "CALCULATE(COUNT(transaction_id), amount > 5000)"
+      },
+      {
+        "name": "Success Rate",
+        "formula": "DIVIDE(COUNTROWS(FILTER(transactions, [status] = 'Completed')), COUNTROWS(transactions))"
+      },
+      {
+        "name": "ATM Transaction %",
+        "formula": "DIVIDE(CALCULATE(COUNT(transaction_id), channel = 'ATM'), COUNT(transaction_id))"
+      },
+      {
+        "name": "Month over Month Growth",
+        "formula": "DIVIDE([Total Amount] - CALCULATE([Total Amount], DATEADD(transaction_date, -1, MONTH)), CALCULATE([Total Amount], DATEADD(transaction_date, -1, MONTH)))"
+      }
+    ]
+  },
+  "filters": {
+    "global": [
+      {
+        "field": "transaction_date",
+        "type": "DateRange",
+        "default": "Last 30 Days"
+      },
+      {
+        "field": "channel",
+        "type": "MultiSelect",
+        "default": "All"
+      },
+      {
+        "field": "status",
+        "type": "MultiSelect",
+        "default": ["Completed"]
+      }
+    ]
+  },
+  "refresh": {
+    "mode": "Manual",
+    "schedule": {
+      "frequency": "Daily",
+      "time": "01:00",
+      "timezone": "UTC"
+    },
+    "notes": "Configure PowerBI Service for automatic refresh"
+  },
+  "notes": [
+    "Ce template définit la structure des dashboards PowerBI",
+    "Utiliser comme référence lors de la création manuelle dans PowerBI Desktop",
+    "Les mesures DAX peuvent être copiées directement",
+    "Adapter les chemins et connexions selon votre environnement"
+  ]
+}
+
